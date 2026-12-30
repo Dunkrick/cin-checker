@@ -1,11 +1,54 @@
 // Pure checking logic for Indian CINs and LLPINs (no DOM code).
 import { STATE_CODES, COMPANY_TYPES } from './data.js';
 
-function cleanLine(raw) {
-  return raw
+const INVISIBLE_RE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g;
+const QUOTE_PAIRS = [
+  ['"', '"'],
+  ["'", "'"],
+  ['\u201C', '\u201D'],
+  ['\u2018', '\u2019'],
+];
+
+function stripInvisible(raw) {
+  return raw.replace(INVISIBLE_RE, '');
+}
+
+function hasMultipleItems(stripped) {
+  return /\S\s*[\t,;]\s*\S/.test(stripped.trim());
+}
+
+function stripSurroundingQuotes(text) {
+  let result = text;
+  let stripped = true;
+
+  while (stripped && result.length >= 2) {
+    stripped = false;
+    const first = result[0];
+    const last = result[result.length - 1];
+
+    for (const [open, close] of QUOTE_PAIRS) {
+      if (first === open && last === close) {
+        result = result.slice(1, -1);
+        stripped = true;
+        break;
+      }
+    }
+  }
+
+  return result;
+}
+
+function cleanLine(stripped) {
+  let cleaned = stripped
+    .replace(/[\u2013\u2014]/g, '-')
     .replace(/\s+/g, '')
     .toUpperCase()
-    .replace(/[,;]$/, '');
+    .replace(/[,;.]$/, '');
+
+  cleaned = stripSurroundingQuotes(cleaned);
+  cleaned = cleaned.replace(/[,;.]$/, '');
+
+  return cleaned;
 }
 
 function isDigit(ch) {
@@ -50,6 +93,7 @@ function checkLlpin(cleaned) {
       valid: false,
       status: 'Invalid',
       details: null,
+      parts: null,
       errors,
       warnings: [],
     };
@@ -86,6 +130,7 @@ function checkLlpin(cleaned) {
       valid: false,
       status: 'Invalid',
       details: null,
+      parts: null,
       errors,
       warnings: [],
     };
@@ -100,6 +145,7 @@ function checkLlpin(cleaned) {
       listing: 'not applicable',
       note: 'State, year, company type: not part of an LLPIN.',
     },
+    parts: null,
     errors: [],
     warnings: [],
   };
@@ -112,11 +158,17 @@ function checkCin(cleaned, currentYear) {
   // Position 1: Listing status (L or U).
   const listingChar = cleaned[0];
   let listing = null;
+  let listingOk = true;
+  let listingMeaning;
   if (listingChar === 'L') {
     listing = 'Listed';
+    listingMeaning = 'Listed';
   } else if (listingChar === 'U') {
     listing = 'Unlisted';
+    listingMeaning = 'Unlisted';
   } else {
+    listingOk = false;
+    listingMeaning = 'Must be L (listed) or U (unlisted)';
     errors.push(
       `Position 1 (${listingChar}): listing code must be L (listed) or U (unlisted).`
     );
@@ -124,31 +176,58 @@ function checkCin(cleaned, currentYear) {
 
   // Positions 2–6: Industry code (5 digits).
   const industryCode = cleaned.slice(1, 6);
-  errors.push(...checkDigitSegment(industryCode, 2, 'industry code', '2–6'));
+  const industryErrors = checkDigitSegment(
+    industryCode,
+    2,
+    'industry code',
+    '2–6'
+  );
+  errors.push(...industryErrors);
+  const industryOk = industryErrors.length === 0;
+  const industryMeaning = industryOk
+    ? industryCode
+    : industryCode.includes('O')
+      ? 'Must be 5 digits (contains letter O)'
+      : 'Must be 5 digits';
 
   // Positions 7–8: State code.
   const stateCode = cleaned.slice(6, 8);
   const state = Object.hasOwn(STATE_CODES, stateCode)
     ? STATE_CODES[stateCode]
     : null;
+  const stateOk = Boolean(state);
   if (!state) {
     errors.push(`Positions 7–8 (${stateCode}): state code not in our list.`);
   }
+  const stateMeaning = state || 'State code not in our list';
 
   // Positions 9–12: Incorporation year (4 digits).
   const yearStr = cleaned.slice(8, 12);
   const yearDigitErrors = checkDigitSegment(yearStr, 9, 'year', '9–12');
   let year = null;
+  let yearOk = false;
+  let yearMeaning;
   if (yearDigitErrors.length > 0) {
     errors.push(...yearDigitErrors);
+    yearMeaning = yearStr.includes('O')
+      ? 'Must be 4 digits (contains letter O)'
+      : 'Must be 4 digits';
   } else {
     year = Number(yearStr);
     if (year > currentYear) {
+      yearMeaning = `After current year (${currentYear})`;
       errors.push(
         `Positions 9–12 (${yearStr}): year is after the current year (${currentYear}).`
       );
     } else if (year < 1850) {
-      warnings.push(`positions 9–12 (${yearStr}) are before 1850.`);
+      yearMeaning =
+        'Before 1850 (company registration in India began in 1850)';
+      errors.push(
+        `Positions 9–12 (${yearStr}): year is before 1850 (company registration in India began in 1850).`
+      );
+    } else {
+      yearOk = true;
+      yearMeaning = yearStr;
     }
   }
 
@@ -157,17 +236,81 @@ function checkCin(cleaned, currentYear) {
   const companyType = Object.hasOwn(COMPANY_TYPES, typeCode)
     ? COMPANY_TYPES[typeCode]
     : null;
+  const typeOk = Boolean(companyType);
   if (!companyType) {
     errors.push(
       `Positions 13–15 (${typeCode}): company type code not in our list.`
     );
   }
+  const typeMeaning = companyType || 'Company type code not in our list';
+
+  // Unusual combination: L with PTC or OPC stays Format valid with a warning.
+  if (listingChar === 'L' && (typeCode === 'PTC' || typeCode === 'OPC')) {
+    warnings.push(
+      'Unusual: a private company marked as listed. Check the record.'
+    );
+  }
 
   // Positions 16–21: Registration number (6 digits).
   const registrationNumber = cleaned.slice(15, 21);
-  errors.push(
-    ...checkDigitSegment(registrationNumber, 16, 'registration number', '16–21')
+  const regErrors = checkDigitSegment(
+    registrationNumber,
+    16,
+    'registration number',
+    '16–21'
   );
+  errors.push(...regErrors);
+  const regOk = regErrors.length === 0;
+  const regMeaning = regOk
+    ? registrationNumber
+    : registrationNumber.includes('O')
+      ? 'Must be 6 digits (contains letter O)'
+      : 'Must be 6 digits';
+
+  const parts = [
+    {
+      label: 'Listing',
+      positions: '1',
+      text: listingChar,
+      meaning: listingMeaning,
+      ok: listingOk,
+    },
+    {
+      label: 'Industry code',
+      positions: '2–6',
+      text: industryCode,
+      meaning: industryMeaning,
+      ok: industryOk,
+    },
+    {
+      label: 'State',
+      positions: '7–8',
+      text: stateCode,
+      meaning: stateMeaning,
+      ok: stateOk,
+    },
+    {
+      label: 'Year',
+      positions: '9–12',
+      text: yearStr,
+      meaning: yearMeaning,
+      ok: yearOk,
+    },
+    {
+      label: 'Company type',
+      positions: '13–15',
+      text: typeCode,
+      meaning: typeMeaning,
+      ok: typeOk,
+    },
+    {
+      label: 'Registration number',
+      positions: '16–21',
+      text: registrationNumber,
+      meaning: regMeaning,
+      ok: regOk,
+    },
+  ];
 
   const valid = errors.length === 0;
 
@@ -187,6 +330,7 @@ function checkCin(cleaned, currentYear) {
           registrationNumber,
         }
       : null,
+    parts,
     errors,
     warnings,
   };
@@ -194,6 +338,10 @@ function checkCin(cleaned, currentYear) {
 
 function buildSummary(result) {
   let summary;
+
+  if (result.kind === 'multiple') {
+    return 'More than one item on this line. Paste one number per line.';
+  }
 
   if (result.kind === 'foreign') {
     return "Foreign company number: we don't check it.";
@@ -231,12 +379,34 @@ export function checkList(text, currentYear = new Date().getFullYear()) {
 
   for (let i = 0; i < lines.length; i += 1) {
     const raw = lines[i];
-    if (raw.trim() === '') {
+    const stripped = stripInvisible(raw);
+    if (stripped.trim() === '') {
       continue;
     }
 
     const lineNumber = i + 1;
-    const cleaned = cleanLine(raw);
+
+    // Check before removing spaces: tab, comma or semicolon between other text.
+    if (hasMultipleItems(stripped)) {
+      const result = {
+        line: lineNumber,
+        input: raw,
+        cleaned: stripped.trim(),
+        kind: 'multiple',
+        valid: false,
+        status: 'Invalid',
+        details: null,
+        parts: null,
+        errors: ['More than one item on this line. Paste one number per line.'],
+        warnings: [],
+        duplicateOf: null,
+      };
+      result.summary = buildSummary(result);
+      results.push(result);
+      continue;
+    }
+
+    const cleaned = cleanLine(stripped);
 
     let outcome;
 
@@ -251,6 +421,7 @@ export function checkList(text, currentYear = new Date().getFullYear()) {
         valid: null,
         status: 'Not checked',
         details: null,
+        parts: null,
         errors: [],
         warnings: [],
       };
@@ -264,6 +435,7 @@ export function checkList(text, currentYear = new Date().getFullYear()) {
         valid: false,
         status: 'Invalid',
         details: null,
+        parts: null,
         errors: [
           `Wrong length: ${cleaned.length} characters (a CIN must be 21 characters).`,
         ],
@@ -276,6 +448,7 @@ export function checkList(text, currentYear = new Date().getFullYear()) {
         valid: false,
         status: 'Invalid',
         details: null,
+        parts: null,
         errors: ['Not a CIN or LLPIN.'],
         warnings: [],
       };

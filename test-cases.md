@@ -34,6 +34,11 @@ Expected results based on `RULES.md`. Character positions are 1-based.
 | A1 | Duplicate | Line 1: `ACB-4473`<br>Line 2: `ACB-4473` | Line 1: Format valid. Type: LLP; Listing: not applicable; State, year, company type: not part of an LLPIN.<br>Line 2: Format valid. Type: LLP; Listing: not applicable; State, year, company type: not part of an LLPIN. Warning: duplicate (same as line 1). |
 | A2 | Lowercase with inner spaces | `u62013 mh 2023 ptc 411571` | Cleaned to `U62013MH2023PTC411571`. Format valid. Listing: Unlisted; Industry code: 62013; State: Maharashtra; Year: 2023; Company type: Private; Registration number: 411571. |
 | A3 | Foreign company number | `F12345` | Foreign company number: we don't check it. |
-| A4 | Year before 1850 | `L19201MH1849GOI011388` | Format valid. Listing: Listed; Industry code: 19201; State: Maharashtra; Year: 1849; Company type: Central government company; Registration number: 011388. Warning: positions 9–12 (`1849`) are before 1850. |
+| A4 | Year before 1850 | `L19201MH1849GOI011388` | Invalid. Positions 9–12 (`1849`): year is before 1850 (company registration in India began in 1850). |
 | A5 | Two errors in one line | `X17110XX1973PLC019786` | Invalid. Position 1 (`X`): listing code must be `L` (listed) or `U` (unlisted). Positions 7–8 (`XX`): state code not in our list. |
 | A6 | Unrecognized input | `HELLO` | Not a CIN or LLPIN. |
+| A7 | Year 1850 boundary | `L19201MH1850GOI011388` | Format valid. Listing: Listed; Industry code: 19201; State: Maharashtra; Year: 1850; Company type: Central government company; Registration number: 011388. |
+| A8 | Invisible char, quotes, en dash, trailing full stop | `“\u200BACB–4473”.` | Cleaned to `ACB-4473`. Format valid. Type: LLP; Listing: not applicable; State, year, company type: not part of an LLPIN. |
+| A9 | Multiple items on one line | `U62013KA2025PTC203329, ACB-4473` | Invalid. Reports only: `More than one item on this line. Paste one number per line.` |
+| A10 | Listed private/OPC company | `L62013MH2023PTC411571` | Format valid. Listing: Listed; Industry code: 62013; State: Maharashtra; Year: 2023; Company type: Private; Registration number: 411571. Warning: Unusual: a private company marked as listed. Check the record. |
+| A11 | Six parts on 21-char CIN (valid or invalid) | `X17110XX1973PLC019786` | Returns 6 `parts` (`label`, `positions`, `text`, `meaning`, `ok`): Listing (`ok: false`), Industry code (`ok: true`), State (`ok: false`), Year (`ok: true`), Company type (`ok: true`), Registration number (`ok: true`). |

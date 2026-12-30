@@ -5,10 +5,11 @@ Rules for the FileSure CIN & LLPIN Checker.
 ## Input
 
 - One number per line. Skip blank lines.
-- Cleaning: ignore case, remove all spaces, and remove a trailing comma (`,`) or semicolon (`;`). Never change letters or digits.
+- Before removing spaces: if a tab, comma (`,`), or semicolon (`;`) sits between other text, report **only**: `"More than one item on this line. Paste one number per line."`
+- Cleaning: ignore case, remove invisible characters, remove surrounding quotes, remove a trailing comma (`,`), semicolon (`;`), or full stop (`.`), treat en (`–`) and em (`—`) dashes as hyphens (`-`), and remove all spaces. Never change letters or digits.
 - Never auto-correct. If a letter `O` sits in a digit position (in CINs and LLPINs only), say so.
 - Flag duplicates by comparing lines after cleaning. Mark later copies `same as line N`.
-- Say "Format valid", never that the company exists. Warnings (year before 1850, duplicate) do not change "Format valid".
+- Say "Format valid", never that the company exists. Warnings (such as duplicate, or `L` with `PTC` or `OPC`) do not change "Format valid".
 - List every problem in a line, with character positions.
 
 ## Line Identification Order
@@ -25,12 +26,14 @@ Identify each cleaned line in this exact order:
 
 21 characters total. If the length is wrong, report only the length (do not check individual positions).
 
+For every 21-character CIN, valid or not, also return the six parts, each with `label`, `positions`, `text`, `meaning`, and `ok`.
+
 | Position | Field | Rule |
 | --- | --- | --- |
-| 1 | Listing | `L` = listed, `U` = unlisted |
+| 1 | Listing | `L` = listed, `U` = unlisted. If `L` is paired with `PTC` or `OPC`, keep "Format valid" with a warning: `"Unusual: a private company marked as listed. Check the record."` |
 | 2–6 | Industry code | 5 digits. Show the number only. |
 | 7–8 | State code | Must match a code in the State Codes list below. |
-| 9–12 | Year | 4-digit year. Invalid if after the current year (read from the device clock). Warn if before 1850 (still "Format valid"). |
+| 9–12 | Year | 4-digit year. Invalid if before 1850 (company registration in India began in 1850) or after the current year (read from the device clock). |
 | 13–15 | Company type | Must match a code in the Company Types list below. |
 | 16–21 | Registration number | 6 digits. |
 
