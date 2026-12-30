@@ -3,24 +3,93 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FileSure CIN &amp; LLPIN Checker</title>
+  <title>CIN &amp; LLPIN Checker</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23864d94'/%3E%3Ctext x='16' y='21' text-anchor='middle' font-family='system-ui,sans-serif' font-size='13' font-weight='700' fill='%23ffffff'%3EFS%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">FS</span>
+        <span class="brand-name">CIN &amp; LLPIN Checker</span>
+      </div>
+      <span class="header-tag">Format check only</span>
+    </div>
+  </header>
+
   <main class="container">
-    <h1>FileSure CIN &amp; LLPIN Checker</h1>
-    <p class="subtitle">Paste a list of Indian CINs and LLPINs below to see what each one means.</p>
+    <section class="intro" aria-labelledby="page-title">
+      <h1 id="page-title">Check Indian <span class="accent">CINs &amp; LLPINs</span> in seconds</h1>
+      <p class="subtitle">
+        Paste a list of company or LLP numbers to break down each one and spot mistakes. This checks format only, not whether the company exists.
+      </p>
+    </section>
 
-    <label for="id-input">CINs / LLPINs</label>
-    <textarea
-      id="id-input"
-      rows="8"
-      placeholder="Paste one or more CINs or LLPINs here..."
-    ></textarea>
+    <section class="card input-card" aria-label="Paste numbers to check">
+      <label class="input-label" for="numbers-input">Paste one CIN or LLPIN per line</label>
+      <textarea
+        id="numbers-input"
+        class="numbers-input"
+        rows="7"
+        spellcheck="false"
+        autocapitalize="characters"
+        autocomplete="off"
+        placeholder="U62013KA2025PTC203329&#10;L19201MH1959GOI011388&#10;ACB-4473"
+      ></textarea>
 
-    <button id="check-btn" type="button">Check</button>
+      <div class="button-row">
+        <button id="check-btn" class="btn btn-primary" type="button">Check numbers</button>
+        <button id="example-btn" class="btn btn-secondary" type="button">Try an example</button>
+      </div>
+      <p class="input-hint">Spaces, letter case, surrounding quotes, and trailing commas or full stops are ignored when checking.</p>
+    </section>
+
+    <section id="summary-section" class="summary-bar" hidden aria-label="Check summary and filter">
+      <div class="counts" role="group" aria-label="Result counts">
+        <div class="count-pill count-valid">
+          <span class="count-label"><span aria-hidden="true">&#10003;</span> Valid</span>
+          <strong id="count-valid" class="count-value">0</strong>
+        </div>
+        <div class="count-pill count-invalid">
+          <span class="count-label"><span aria-hidden="true">&#10005;</span> Invalid</span>
+          <strong id="count-invalid" class="count-value">0</strong>
+        </div>
+        <div class="count-pill count-not-checked">
+          <span class="count-label"><span aria-hidden="true">&#8212;</span> Not checked</span>
+          <strong id="count-not-checked" class="count-value">0</strong>
+        </div>
+      </div>
+
+      <label class="toggle-control" for="invalid-only-toggle">
+        <input id="invalid-only-toggle" class="toggle-input" type="checkbox">
+        <span class="toggle-track" aria-hidden="true">
+          <span class="toggle-thumb"></span>
+        </span>
+        <span class="toggle-text">Show only invalid</span>
+      </label>
+    </section>
+
+    <p id="live-status" class="sr-only" aria-live="polite"></p>
+
+    <section id="message-box" class="card message-card" hidden aria-live="polite"></section>
+
+    <section id="results-section" aria-label="Checked results">
+      <p id="results-meta" class="results-meta" hidden></p>
+      <ol id="results-list" class="results-list"></ol>
+      <div id="show-more-wrap" class="show-more-wrap" hidden>
+        <button id="show-more-btn" class="btn btn-secondary" type="button">Show more</button>
+      </div>
+    </section>
   </main>
 
-  <script src="ui.js"></script>
+  <footer class="site-footer">
+    <p>Take-home project. Not an official FileSure tool.</p>
+  </footer>
+
+  <script type="module" src="ui.js"></script>
 </body>
 </html>
