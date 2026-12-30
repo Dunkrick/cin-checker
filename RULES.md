@@ -4,22 +4,33 @@ Rules for the FileSure CIN & LLPIN Checker.
 
 ## Input
 
-- One number per line. Trim spaces, ignore case, skip blank lines.
-- Never auto-correct. If a letter `O` sits where a digit should be, say so.
-- Flag duplicates.
-- Say "Format valid", never that the company exists.
+- One number per line. Skip blank lines.
+- Cleaning: ignore case, remove all spaces, and remove a trailing comma (`,`) or semicolon (`;`). Never change letters or digits.
+- Never auto-correct. If a letter `O` sits in a digit position (in CINs and LLPINs only), say so.
+- Flag duplicates by comparing lines after cleaning. Mark later copies `same as line N`.
+- Say "Format valid", never that the company exists. Warnings (year before 1850, duplicate) do not change "Format valid".
 - List every problem in a line, with character positions.
+
+## Line Identification Order
+
+Identify each cleaned line in this exact order:
+
+1. 3 letters + hyphen (`AAA-...`), or 3 letters + 4 digits (`AAA1234`) → **LLPIN**
+2. `F` + 5 digits → **Foreign company number** (say we don't check it)
+3. 21 characters → **CIN**
+4. Otherwise, if it starts with `L` or `U` → **Wrong length** (report only the length)
+5. Anything else → **"Not a CIN or LLPIN"**
 
 ## CIN
 
-21 characters total; if the length is wrong, say the length.
+21 characters total. If the length is wrong, report only the length (do not check individual positions).
 
 | Position | Field | Rule |
 | --- | --- | --- |
 | 1 | Listing | `L` = listed, `U` = unlisted |
 | 2–6 | Industry code | 5 digits. Show the number only. |
 | 7–8 | State code | Must match a code in the State Codes list below. |
-| 9–12 | Year | 4-digit year. Invalid if after the current year (read from the device clock). Warn if before 1850. |
+| 9–12 | Year | 4-digit year. Invalid if after the current year (read from the device clock). Warn if before 1850 (still "Format valid"). |
 | 13–15 | Company type | Must match a code in the Company Types list below. |
 | 16–21 | Registration number | 6 digits. |
 
@@ -92,9 +103,10 @@ Rules for the FileSure CIN & LLPIN Checker.
 
 ## Unknown Codes
 
-Reject unknown state codes and unknown company type codes as invalid with their exact character positions (7–8 for state, 13–15 for company type) and do not guess or map them to a state or entity type. Because MCA periodically introduces new ROC codes (such as `DC`, `MR`, `ME`, `UW`, and `WR` in February 2026) or legacy state re-codes, hard rejection prevents false positives on typos while clearly telling the user which segment failed validation against the closed rule list.
+Unknown state codes (positions 7–8) and unknown company type codes (positions 13–15) stay **Invalid**. Do not guess or map them to a state or entity type. A typo is likelier than a new code. The risk is rejecting a real new one, so the error message says **"not in our list"** along with the character positions.
 
 ## Sources
 
 - Official (MoSPI, structure and type codes): https://www.mospi.gov.in/sites/default/files/publication_reports/instruction_for_filling_part-I-II_ASI_Schd16-17.pdf
+- Official (PIB, Feb 2026 RoC change — confirms offices and date, not the code letters): https://pib.gov.in/PressReleasePage.aspx?PRID=2210213
 - Unofficial (state codes, newer type codes): https://www.falconebiz.com/blogs/cin-number-meaning-format-and-state-codes-explained.html
