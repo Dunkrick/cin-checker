@@ -53,7 +53,7 @@ function getSummaryLine(result) {
       return `Company, ${d.listing}, ${d.state}, ${d.year}, ${d.companyType}`;
     }
     if (!result.parts) {
-      return `Company, wrong length (${result.cleaned.length} chars)`;
+      return `Possible CIN, wrong length (${result.cleaned.length} chars)`;
     }
     const count = result.errors.length;
     return `Company, ${count} ${count === 1 ? 'problem' : 'problems'} found`;
