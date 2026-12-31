@@ -65,7 +65,7 @@ function checkDigitSegment(segment, startPos, label, rangeLabel) {
     if (!isDigit(ch)) {
       if (ch === 'O') {
         errors.push(
-          `Position ${pos} (O): letter O sits where a digit is expected (${label}, positions ${rangeLabel}, must be ${segment.length} digits). Do not auto-correct.`
+          `Position ${pos} (O): letter O sits where a digit is expected (${label}, positions ${rangeLabel}, must be ${segment.length} digits).`
         );
       } else {
         errors.push(
@@ -114,7 +114,7 @@ function checkLlpin(cleaned) {
     if (!isDigit(ch)) {
       if (ch === 'O') {
         errors.push(
-          `Position ${pos} (O): letter O sits where a digit is expected (LLPIN must end in 4 digits, positions 5–8). Do not auto-correct.`
+          `Position ${pos} (O): letter O sits where a digit is expected (LLPIN must end in 4 digits, positions 5–8).`
         );
       } else {
         errors.push(

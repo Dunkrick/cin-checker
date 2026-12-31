@@ -46,20 +46,35 @@ function makeEl(tag, className, text) {
   return el;
 }
 
-function getKindLabel(result) {
+function getSummaryLine(result) {
   if (result.kind === 'cin') {
-    return 'Company (CIN)';
+    if (result.details) {
+      const d = result.details;
+      return `Company, ${d.listing}, ${d.state}, ${d.year}, ${d.companyType}`;
+    }
+    if (!result.parts) {
+      return `Company, wrong length (${result.cleaned.length} chars)`;
+    }
+    const count = result.errors.length;
+    return `Company, ${count} ${count === 1 ? 'problem' : 'problems'} found`;
   }
   if (result.kind === 'llpin') {
-    return 'LLP (LLPIN)';
+    if (result.valid) {
+      return 'LLP, listing not applicable';
+    }
+    if (result.errors[0] && result.errors[0].startsWith('Missing hyphen:')) {
+      return 'LLP, missing hyphen';
+    }
+    const count = result.errors.length;
+    return `LLP, ${count} ${count === 1 ? 'problem' : 'problems'} found`;
   }
   if (result.kind === 'foreign') {
-    return 'Foreign company';
+    return 'Foreign company, not checked';
   }
   if (result.kind === 'multiple') {
-    return 'Multiple items';
+    return 'More than one item on this line';
   }
-  return 'Unrecognized';
+  return 'Not a CIN or LLPIN';
 }
 
 function getStatusInfo(result) {
@@ -117,11 +132,11 @@ function buildPartsGrid(parts) {
 
     head.append(title, flag);
 
-    tile.append(
-      head,
-      makeEl('span', 'part-code', part.text),
-      makeEl('span', 'part-meaning', part.meaning)
-    );
+    tile.append(head, makeEl('span', 'part-code', part.text));
+
+    if (part.meaning !== part.text) {
+      tile.append(makeEl('span', 'part-meaning', part.meaning));
+    }
 
     grid.append(tile);
   });
@@ -154,84 +169,78 @@ function buildCalloutList(messages, kind) {
 
 function buildResultCard(result) {
   const status = getStatusInfo(result);
-  const li = makeEl('li', `card result-card ${status.cardClass}`);
+  const li = makeEl('li', 'result-item');
+  const details = makeEl('details', `card result-card ${status.cardClass}`);
 
-  // Top row: line number, entity kind chip, and status badge
-  const top = makeEl('div', 'result-top');
-  const meta = makeEl('div', 'result-meta');
-
-  meta.append(makeEl('span', 'line-num', `Line ${result.line}`));
-
-  const kindClass =
-    result.kind === 'cin'
-      ? 'kind-chip kind-cin'
-      : result.kind === 'llpin'
-        ? 'kind-chip kind-llpin'
-        : 'kind-chip';
-  meta.append(makeEl('span', kindClass, getKindLabel(result)));
-
-  if (result.duplicateOf !== null) {
-    meta.append(
-      makeEl('span', 'kind-chip', `Duplicate of line ${result.duplicateOf}`)
-    );
+  // Invalid rows and rows with warnings start open.
+  if (result.valid === false || result.warnings.length > 0) {
+    details.open = true;
   }
+
+  // Collapsed summary row
+  const summary = makeEl('summary', 'result-summary');
+
+  const top = makeEl('div', 'summary-top');
+  const left = makeEl('div', 'summary-left');
+  left.append(makeEl('span', 'line-num', `Line ${result.line}`));
 
   const badge = makeEl('span', `status-badge ${status.badgeClass}`);
   const badgeSymbol = makeEl('span', '', status.symbol);
   badgeSymbol.setAttribute('aria-hidden', 'true');
   badge.append(badgeSymbol, document.createTextNode(` ${status.text}`));
+  left.append(badge);
 
-  top.append(meta, badge);
-  li.append(top);
+  const chevron = makeEl('span', 'summary-chevron', '\u25B8');
+  chevron.setAttribute('aria-hidden', 'true');
 
-  // Main code line (never auto-corrected)
-  li.append(makeEl('p', 'result-code', result.cleaned));
+  top.append(left, chevron);
+
+  const code = makeEl('span', 'result-code', result.cleaned);
+  const desc = makeEl('span', 'summary-desc', getSummaryLine(result));
+
+  summary.append(top, code, desc);
+  details.append(summary);
+
+  // Expanded details body
+  const body = makeEl('div', 'result-body');
 
   const trimmedRaw = result.input.trim();
   if (trimmedRaw !== result.cleaned && result.kind !== 'multiple') {
     const orig = makeEl('p', 'result-original', 'As pasted: ');
     orig.append(makeEl('span', '', trimmedRaw));
-    li.append(orig);
+    body.append(orig);
   }
 
   // Six-part CIN visual breakdown (for every 21-char CIN, valid or invalid)
   if (result.parts) {
-    li.append(buildPartsGrid(result.parts));
+    body.append(buildPartsGrid(result.parts));
   }
 
-  // Key details for valid Company (CIN) or LLP (LLPIN)
-  if (result.kind === 'cin' && result.details) {
-    const d = result.details;
-    const facts = makeEl('div', 'facts-list');
-    facts.append(
-      buildFact('Listing', d.listing),
-      buildFact('State', d.state),
-      buildFact('Year', d.year),
-      buildFact('Company type', d.companyType)
-    );
-    li.append(facts);
-  } else if (result.kind === 'llpin' && result.details) {
+  // Key details for valid LLP (LLPIN) or note for foreign company
+  if (result.kind === 'llpin' && result.details) {
     const facts = makeEl('div', 'facts-list');
     facts.append(
       buildFact('Type', result.details.type),
       buildFact('Listing', result.details.listing),
       buildFact('State, year, company type', 'Not part of an LLPIN')
     );
-    li.append(facts);
+    body.append(facts);
   } else if (result.kind === 'foreign') {
-    li.append(
+    body.append(
       makeEl('p', 'note-text', "Foreign company number: we don't check it.")
     );
   }
 
-  // Plain-word errors and warnings
+  // Plain-word errors and warnings (duplicate appears once here as a warning)
   if (result.errors.length > 0) {
-    li.append(buildCalloutList(result.errors, 'error'));
+    body.append(buildCalloutList(result.errors, 'error'));
   }
   if (result.warnings.length > 0) {
-    li.append(buildCalloutList(result.warnings, 'warning'));
+    body.append(buildCalloutList(result.warnings, 'warning'));
   }
 
+  details.append(body);
+  li.append(details);
   return li;
 }
 
@@ -319,6 +328,19 @@ function renderResults() {
   }
 }
 
+function scrollToTarget(el) {
+  if (!el || el.hidden) {
+    return;
+  }
+  const reduced =
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView({
+    behavior: reduced ? 'auto' : 'smooth',
+    block: 'start',
+  });
+}
+
 function runCheck() {
   const rawText = inputEl.value;
   visibleLimit = PAGE_SIZE;
@@ -334,6 +356,7 @@ function runCheck() {
       'Paste one or more Indian CINs or LLPINs into the box above, or click "Try an example".'
     );
     liveStatusEl.textContent = 'Nothing pasted yet.';
+    scrollToTarget(messageBox);
     return;
   }
 
@@ -347,6 +370,7 @@ function runCheck() {
       'Paste at least one CIN or LLPIN (one per line) and select "Check numbers".'
     );
     liveStatusEl.textContent = 'Only blank lines found.';
+    scrollToTarget(messageBox);
     return;
   }
 
@@ -356,6 +380,7 @@ function runCheck() {
   renderResults();
 
   liveStatusEl.textContent = `Checked ${allResults.length} lines: ${counts.validCount} valid, ${counts.invalidCount} invalid, ${counts.notCheckedCount} not checked.`;
+  scrollToTarget(summarySection);
 }
 
 checkBtn.addEventListener('click', runCheck);
@@ -364,7 +389,6 @@ exampleBtn.addEventListener('click', () => {
   inputEl.value = EXAMPLE_LIST;
   invalidOnlyToggle.checked = false;
   runCheck();
-  inputEl.focus();
 });
 
 invalidOnlyToggle.addEventListener('change', () => {
