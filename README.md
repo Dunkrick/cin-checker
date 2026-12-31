@@ -11,6 +11,7 @@ A browser-based tool for checking and decoding Indian CINs (Corporate Identity N
 - `ui.js` — Connects the page to `checkList()`, updates counts across all lines, handles the "Show only invalid" toggle and 200-row pagination, and renders collapsible `<details>` rows using `textContent` only (never `innerHTML`).
 
 **Path from text box to result:**
+
 1. `ui.js` reads the textarea and passes the text to `checkList()` in `parser.js` (also handles empty or blank-only input).
 2. `parser.js` splits lines, strips invisible characters, skips blank lines, and rejects any line with a tab, comma, or semicolon between other text as multiple items on one line.
 3. Each line is uppercased and cleaned (en/em dashes to hyphens, spaces removed, surrounding quotes and a trailing `,`, `;`, or `.` removed) without changing letters or digits.
@@ -47,5 +48,5 @@ node --test
 ## My decisions
 
 1. There's no backend for this project, instead of a server and a database we use the browser itself as everything we decode is inside the number, and pasted lists stay in the browser.
-2. We chose to go with Plain HTML, CSS, and JavaScript instead or React and TypeScript because this is a smaller app and this decision leaves me with just enough parts to explain.
-3. We chose to say "Format valid" instead of "Valid Company" because we cannot know whether the company exists
+2. We chose to go with Plain HTML, CSS, and JavaScript instead of React and TypeScript because this is a smaller app and this decision leaves me with just enough parts to explain.
+3. We chose to say "Format valid" instead of "Valid Company" because we cannot know whether the company exists.
